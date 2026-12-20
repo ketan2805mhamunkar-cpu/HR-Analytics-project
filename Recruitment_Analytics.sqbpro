@@ -1,0 +1,1683 @@
+<?xml version="1.0" encoding="UTF-8"?><sqlb_project><db path="C:/Users/Ketan/OneDrive/Desktop/Recruitment_Analytics_Project/Recruitment_Analytics.db" readonly="0" foreign_keys="1" case_sensitive_like="0" temp_store="0" wal_autocheckpoint="1000" synchronous="2"/><attached/><window><main_tabs open="structure browser pragmas query" current="3"/></window><tab_structure><column_width id="0" width="300"/><column_width id="1" width="0"/><column_width id="2" width="100"/><column_width id="3" width="4445"/><column_width id="4" width="0"/><expanded_item id="0" parent="1"/><expanded_item id="1" parent="1"/><expanded_item id="2" parent="1"/><expanded_item id="3" parent="1"/></tab_structure><tab_browse><table title="Recruiters" custom_title="0" dock_id="1" table="4,10:mainRecruiters"/><dock_state state="000000ff00000000fd0000000100000002000004f40000026efc0100000001fb000000160064006f0063006b00420072006f00770073006500310100000000000004f40000011e00ffffff000002580000000000000004000000040000000800000008fc00000000"/><default_encoding codec=""/><browse_table_settings><table schema="main" name="Applications" show_row_id="0" encoding="" plot_x_axis="" unlock_view_pk="_rowid_" freeze_columns="0"><sort/><column_widths><column index="1" value="91"/><column index="2" value="85"/><column index="3" value="62"/><column index="4" value="210"/><column index="5" value="101"/><column index="6" value="78"/><column index="7" value="80"/><column index="8" value="54"/><column index="9" value="29"/><column index="10" value="93"/><column index="11" value="107"/><column index="12" value="156"/><column index="13" value="107"/><column index="14" value="116"/><column index="15" value="104"/><column index="16" value="96"/><column index="17" value="136"/><column index="18" value="132"/><column index="19" value="101"/><column index="20" value="107"/><column index="21" value="98"/><column index="22" value="95"/><column index="23" value="85"/><column index="24" value="93"/><column index="25" value="85"/><column index="26" value="202"/><column index="27" value="109"/><column index="28" value="280"/><column index="29" value="123"/><column index="30" value="118"/><column index="31" value="117"/></column_widths><filter_values/><conditional_formats/><row_id_formats/><display_formats/><hidden_columns/><plot_y_axes/><global_filter/></table><table schema="main" name="Recruiters" show_row_id="0" encoding="" plot_x_axis="" unlock_view_pk="_rowid_" freeze_columns="0"><sort/><column_widths><column index="1" value="80"/><column index="2" value="117"/><column index="3" value="156"/><column index="4" value="85"/></column_widths><filter_values/><conditional_formats/><row_id_formats/><display_formats/><hidden_columns/><plot_y_axes/><global_filter/></table></browse_table_settings></tab_browse><tab_sql><sql name="SQL 1*">-- CHECKING RECORDS
+SELECT 'Applications' AS Table_Name, COUNT(*) AS Total_Records
+FROM Applications
+
+UNION ALL
+
+SELECT 'Requisitions', COUNT(*)
+FROM Requisitions
+
+UNION ALL
+
+SELECT 'Recruiters', COUNT(*)
+FROM Recruiters
+
+UNION ALL
+
+SELECT 'Employees', COUNT(*)
+FROM Employees;</sql><sql name="SQL 2*">-- CHECKING DUPLICATE APP ID
+SELECT Application_ID, count(*) AS TOTAL_COUNT
+FROM Applications
+GROUP BY Application_ID
+HAVING count(*)&gt;1;
+
+-- CHECKING MISSING VALUES
+SELECT
+    COUNT(*) AS Total_Records,
+    SUM(CASE WHEN Application_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Application_ID,
+    SUM(CASE WHEN Candidate_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Candidate_ID,
+    SUM(CASE WHEN Req_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Requisition_ID,
+    SUM(CASE WHEN Application_Date IS NULL THEN 1 ELSE 0 END) AS Missing_Application_Date,
+    SUM(CASE WHEN Final_Status IS NULL THEN 1 ELSE 0 END) AS Missing_Status
+FROM Applications;
+	
+-- CHECKING APPLICATION STATUS DISTRIBUTION
+SELECT Final_Status, count(*) AS TOTAL_APPLICATIONS
+FROM Applications
+GROUP BY Final_Status
+ORDER BY TOTAL_APPLICATIONS DESC;
+
+-- CHECKING IF APP ID'S ARE LINKED TO VALID JOB Requisitions
+SELECT A.Req_ID, count(*) AS APPLICATION_COUNT
+FROM Applications A
+LEFT JOIN Requisitions R
+ON A.Req_ID = R.Req_ID
+WHERE R.Req_ID IS NULL
+GROUP BY A.Req_ID;
+
+-- CHECKING REQUITER ASSIGNMENT
+SELECT
+    A.Recruiter_ID,
+    COUNT(*) AS Total_Applications
+FROM Applications A
+LEFT JOIN Recruiters R
+    ON A.Recruiter_ID = R.Recruiter_ID
+WHERE R.Recruiter_ID IS NULL
+GROUP BY A.Recruiter_ID;
+
+-- RECRUITMENT STATUS DISTRIBUTION
+SELECT
+    Final_Status,
+    COUNT(*) AS Total_Applications,
+    ROUND(
+        COUNT(*) * 100.0 /
+        (SELECT COUNT(*) FROM Applications), 2
+    ) AS Percentage
+FROM Applications
+GROUP BY Final_Status
+ORDER BY Total_Applications DESC;
+
+-- REQUISITION MAPPING
+SELECT
+    A.Req_ID,
+    COUNT(*) AS Application_Count
+FROM Applications A
+LEFT JOIN Requisitions R
+    ON A.Req_ID = R.Req_ID
+WHERE R.Req_ID IS NULL
+GROUP BY A.Req_ID;
+
+-- RECRUITMENT TIMELINE VALIDATION
+SELECT
+    Application_ID,
+    Application_Date,
+    Screening_Date,
+    Offer_Date,
+    Joining_Date
+FROM Applications
+WHERE
+    (Screening_Date IS NOT NULL
+     AND Screening_Date &lt; Application_Date)
+    OR
+    (Offer_Date IS NOT NULL
+     AND Offer_Date &lt; Application_Date)
+    OR
+    (Joining_Date IS NOT NULL
+     AND Offer_Date IS NOT NULL
+     AND Joining_Date &lt; Offer_Date);
+</sql><sql name="SQL 3*">-- IDENTIFYING NULL &amp; MISSING VALUES
+
+-- CHECKING MISSING VALUES
+SELECT
+    COUNT(*) AS Total_Records,
+    SUM(CASE WHEN Candidate_ID IS NULL OR TRIM(Candidate_ID) = '' THEN 1 ELSE 0 END) AS Missing_Candidate_ID,
+    SUM(CASE WHEN Job_Title IS NULL OR TRIM(Job_Title) = '' THEN 1 ELSE 0 END) AS Missing_Job_Title,
+    SUM(CASE WHEN Department IS NULL OR TRIM(Department) = '' THEN 1 ELSE 0 END) AS Missing_Department,
+    SUM(CASE WHEN Source IS NULL OR TRIM(Source) = '' THEN 1 ELSE 0 END) AS Missing_Source,
+    SUM(CASE WHEN Joining_Date IS NULL OR TRIM(Joining_Date) = '' THEN 1 ELSE 0 END) AS Missing_Joining_Date,
+    SUM(CASE WHEN Offer_CTC_LPA IS NULL THEN 1 ELSE 0 END) AS Missing_Offer_CTC,
+    SUM(CASE WHEN Final_Status IS NULL OR TRIM(Final_Status) = '' THEN 1 ELSE 0 END) AS Missing_Status
+FROM Applications;
+
+-- MISSING Status
+SELECT
+    Final_Status,
+    COUNT(*) AS Total_Applications,
+    SUM(CASE
+        WHEN Joining_Date IS NULL THEN 1
+        ELSE 0
+    END) AS Missing_Joining_Date,
+    SUM(CASE
+        WHEN Offer_CTC_LPA IS NULL THEN 1
+        ELSE 0
+    END) AS Missing_Offer_CTC
+FROM Applications
+GROUP BY Final_Status
+ORDER BY Total_Applications DESC;
+
+-- Recruitment Funnel Analysis
+SELECT
+    Final_Status,
+    COUNT(*) AS Total_Candidates,
+    ROUND(
+        COUNT(*) * 100.0 /
+        (SELECT COUNT(*) FROM Applications), 2
+    ) AS Percentage
+FROM Applications
+GROUP BY Final_Status
+ORDER BY Total_Candidates DESC;
+
+-- RECRUITMENT KPI'S
+SELECT
+    COUNT(*) AS Total_Applications,
+
+    SUM(CASE
+        WHEN Final_Status = 'Joined' THEN 1
+        ELSE 0
+    END) AS Total_Joined,
+
+    SUM(CASE
+        WHEN Final_Status LIKE 'Rejected%' THEN 1
+        ELSE 0
+    END) AS Total_Rejected,
+
+    SUM(CASE
+        WHEN Final_Status = 'Offer Declined' THEN 1
+        ELSE 0
+    END) AS Offer_Declined,
+
+    SUM(CASE
+        WHEN Final_Status = 'Offer Accepted - No Show' THEN 1
+        ELSE 0
+    END) AS No_Show,
+
+    ROUND(
+        100.0 * SUM(CASE WHEN Final_Status = 'Joined' THEN 1 ELSE 0 END)
+        / COUNT(*), 2
+    ) AS Joining_Rate
+
+FROM Applications;
+
+
+-- Source-wise Recruitment Analysis
+SELECT
+    Source,
+    COUNT(*) AS Total_Applications,
+
+    SUM(CASE
+        WHEN Final_Status = 'Joined' THEN 1
+        ELSE 0
+    END) AS Total_Joined,
+
+    SUM(CASE
+        WHEN Final_Status LIKE 'Rejected%' THEN 1
+        ELSE 0
+    END) AS Total_Rejected,
+
+    ROUND(
+        100.0 * SUM(
+            CASE WHEN Final_Status = 'Joined' THEN 1 ELSE 0 END
+        ) / COUNT(*), 2
+    ) AS Joining_Rate
+
+FROM Applications
+GROUP BY Source
+ORDER BY Joining_Rate DESC;
+
+
+-- Department-wise Recruitment Analysis
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Applications,
+
+    SUM(CASE
+        WHEN Final_Status = 'Joined' THEN 1
+        ELSE 0
+    END) AS Total_Joined,
+
+    SUM(CASE
+        WHEN Final_Status LIKE 'Rejected%' THEN 1
+        ELSE 0
+    END) AS Total_Rejected,
+
+    ROUND(
+        100.0 * SUM(
+            CASE WHEN Final_Status = 'Joined' THEN 1 ELSE 0 END
+        ) / COUNT(*), 2
+    ) AS Joining_Rate
+
+FROM Applications
+
+GROUP BY Department
+
+ORDER BY Total_Applications DESC;
+
+</sql><sql name="SQL 4*">-- Recruiter-wise Performance Analysis
+SELECT
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team,
+
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(CASE
+        WHEN a.Final_Status = 'Joined' THEN 1
+        ELSE 0
+    END) AS Total_Joined,
+
+    SUM(CASE
+        WHEN a.Final_Status LIKE 'Rejected%' THEN 1
+        ELSE 0
+    END) AS Total_Rejected,
+
+    ROUND(
+        100.0 * SUM(
+            CASE WHEN a.Final_Status = 'Joined' THEN 1 ELSE 0 END
+        ) / NULLIF(COUNT(a.Application_ID), 0),
+        2
+    ) AS Joining_Rate
+
+FROM Recruiters r
+
+LEFT JOIN Applications a
+    ON r.Recruiter_ID = a.Recruiter_ID
+
+GROUP BY
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team
+
+ORDER BY Total_Joined DESC;
+
+
+-- Time-to-Hire Analysis
+SELECT
+    COUNT(*) AS Total_Joined,
+
+    ROUND(
+        AVG(CAST(Time_to_Hire_Days AS REAL)), 2
+    ) AS Average_Time_To_Hire,
+
+    MIN(CAST(Time_to_Hire_Days AS REAL))
+        AS Minimum_Time_To_Hire,
+
+    MAX(CAST(Time_to_Hire_Days AS REAL))
+        AS Maximum_Time_To_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+AND Time_to_Hire_Days IS NOT NULL
+AND TRIM(Time_to_Hire_Days) &lt;&gt; '';
+
+
+-- Department-wise Time-to-Hire
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Joined,
+
+    ROUND(
+        AVG(CAST(Time_to_Hire_Days AS REAL)), 2
+    ) AS Average_Time_To_Hire,
+
+    MIN(CAST(Time_to_Hire_Days AS REAL))
+        AS Minimum_Days,
+
+    MAX(CAST(Time_to_Hire_Days AS REAL))
+        AS Maximum_Days
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+AND Time_to_Hire_Days IS NOT NULL
+AND TRIM(Time_to_Hire_Days) &lt;&gt; ''
+
+GROUP BY Department
+
+ORDER BY Average_Time_To_Hire DESC;
+
+
+-- Recruitment Cost Analysis
+SELECT
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Average_Cost_Per_Hire,
+
+    ROUND(
+        MIN(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Minimum_Cost_Per_Hire,
+
+    ROUND(
+        MAX(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Maximum_Cost_Per_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+AND Cost_per_Hire_INR IS NOT NULL
+AND TRIM(Cost_per_Hire_INR) &lt;&gt; '';
+
+
+-- Department-wise Recruitment Cost
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Average_Cost_Per_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+AND Cost_per_Hire_INR IS NOT NULL
+AND TRIM(Cost_per_Hire_INR) &lt;&gt; ''
+
+GROUP BY Department
+
+ORDER BY Average_Cost_Per_Hire DESC;
+
+
+-- Recruiter-wise Recruitment Cost Analysis
+SELECT
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team,
+
+    COUNT(a.Application_ID) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(a.Cost_per_Hire_INR AS REAL)), 2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(a.Cost_per_Hire_INR AS REAL)), 2
+    ) AS Average_Cost_Per_Hire
+
+FROM Recruiters r
+
+LEFT JOIN Applications a
+    ON r.Recruiter_ID = a.Recruiter_ID
+    AND a.Final_Status = 'Joined'
+    AND a.Cost_per_Hire_INR IS NOT NULL
+    AND TRIM(a.Cost_per_Hire_INR) &lt;&gt; ''
+
+GROUP BY
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team
+
+ORDER BY Average_Cost_Per_Hire DESC;
+
+
+</sql><sql name="SQL 5*">-- TABLE STRUCTURE
+PRAGMA table_info(Requisitions);
+
+
+-- Overall vacancy analysis
+SELECT
+    COUNT(*) AS Total_Requisitions,
+
+    SUM(Openings) AS Total_Openings,
+
+    SUM(Positions_Filled) AS Total_Positions_Filled,
+
+    SUM(Openings - Positions_Filled) AS Remaining_Vacancies,
+
+    ROUND(
+        100.0 * SUM(Positions_Filled) /
+        NULLIF(SUM(Openings), 0), 2
+    ) AS Vacancy_Fill_Rate
+
+FROM Requisitions;
+
+
+-- Requisition status analysis
+SELECT
+    Req_Status,
+
+    COUNT(*) AS Total_Requisitions,
+
+    SUM(Openings) AS Total_Openings,
+
+    SUM(Positions_Filled) AS Positions_Filled
+
+FROM Requisitions
+
+GROUP BY Req_Status
+
+ORDER BY Total_Requisitions DESC;
+
+
+-- OVERALL VACANCY ANALYSIS
+SELECT
+    COUNT(*) AS Total_Requisitions,
+    SUM(Openings) AS Total_Openings,
+    SUM(Positions_Filled) AS Total_Positions_Filled,
+    SUM(Openings - Positions_Filled) AS Remaining_Vacancies,
+    ROUND(
+        100.0 * SUM(Positions_Filled) /
+        NULLIF(SUM(Openings), 0), 2
+    ) AS Vacancy_Fill_Rate
+FROM Requisitions;
+
+
+-- Department-wise vacancy analysis
+SELECT
+    Department,
+    COUNT(*) AS Total_Requisitions,
+    SUM(Openings) AS Total_Openings,
+    SUM(Positions_Filled) AS Positions_Filled,
+    SUM(Openings - Positions_Filled) AS Remaining_Openings,
+    ROUND(
+        100.0 * SUM(Positions_Filled) /
+        NULLIF(SUM(Openings), 0), 2
+    ) AS Fill_Rate
+FROM Requisitions
+GROUP BY Department
+ORDER BY Fill_Rate DESC;
+
+
+-- Recruitment funnel by department
+SELECT
+    r.Department,
+    COUNT(a.Application_ID) AS Total_Applications,
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Candidates_Joined,
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Rejected at Screening' THEN 1
+            ELSE 0
+        END
+    ) AS Screening_Rejections,
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Offer Declined' THEN 1
+            ELSE 0
+        END
+    ) AS Offers_Declined
+FROM Requisitions r
+LEFT JOIN Applications a
+    ON r.Req_ID = a.Req_ID
+GROUP BY r.Department
+ORDER BY Total_Applications DESC;
+
+
+-- Calculate department-wise joining conversion
+SELECT
+    r.Department,
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Candidates_Joined,
+
+    ROUND(
+        100.0 *
+        SUM(
+            CASE
+                WHEN a.Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) /
+        NULLIF(COUNT(a.Application_ID), 0),
+        2
+    ) AS Joining_Conversion_Rate
+
+FROM Requisitions r
+
+LEFT JOIN Applications a
+    ON r.Req_ID = a.Req_ID
+
+GROUP BY r.Department
+ORDER BY Joining_Conversion_Rate DESC;
+
+
+-- Recruitment funnel – rejection analysis
+SELECT
+    Final_Status,
+    COUNT(*) AS Total_Candidates,
+    ROUND(
+        100.0 * COUNT(*) /
+        (SELECT COUNT(*) FROM Applications),
+        2
+    ) AS Percentage
+FROM Applications
+GROUP BY Final_Status
+ORDER BY Total_Candidates DESC;
+
+
+-- Recruitment stage rejection rates
+SELECT
+    COUNT(*) AS Total_Applications,
+
+    SUM(CASE
+        WHEN Final_Status = 'Rejected at Screening'
+        THEN 1 ELSE 0
+    END) AS Screening_Rejections,
+
+    SUM(CASE
+        WHEN Final_Status = 'Rejected at Technical'
+        THEN 1 ELSE 0
+    END) AS Technical_Rejections,
+
+    SUM(CASE
+        WHEN Final_Status = 'Rejected at Manager Round'
+        THEN 1 ELSE 0
+    END) AS Manager_Rejections,
+
+    SUM(CASE
+        WHEN Final_Status = 'Rejected at HR Round'
+        THEN 1 ELSE 0
+    END) AS HR_Rejections,
+
+    SUM(CASE
+        WHEN Final_Status = 'Joined'
+        THEN 1 ELSE 0
+    END) AS Joined
+
+FROM Applications;
+
+
+-- Candidate distribution by furthest recruitment stage
+SELECT
+    Furthest_Stage,
+    COUNT(*) AS Total_Candidates,
+    ROUND(
+        100.0 * COUNT(*) /
+        (SELECT COUNT(*) FROM Applications),
+        2
+    ) AS Percentage
+FROM Applications
+GROUP BY Furthest_Stage
+ORDER BY Total_Candidates DESC;
+
+
+-- Cross-check Final Status against Furthest Stage
+SELECT
+    Furthest_Stage,
+    Final_Status,
+    COUNT(*) AS Candidate_Count
+FROM Applications
+GROUP BY
+    Furthest_Stage,
+    Final_Status
+ORDER BY
+    Furthest_Stage,
+    Candidate_Count DESC;
+	
+-- Stage-wise rejection rates
+SELECT
+    Furthest_Stage,
+    COUNT(*) AS Candidates_Rejected,
+
+    CASE
+        WHEN Furthest_Stage = 'Applied' THEN 1506
+        WHEN Furthest_Stage = 'Screened' THEN 697
+        WHEN Furthest_Stage = 'Technical' THEN 439
+        WHEN Furthest_Stage = 'Manager Round' THEN 257
+        WHEN Furthest_Stage = 'Offer' THEN 133
+    END AS Candidates_Entering_Stage,
+
+    ROUND(
+        100.0 * COUNT(*) /
+        CASE
+            WHEN Furthest_Stage = 'Applied' THEN 1506
+            WHEN Furthest_Stage = 'Screened' THEN 697
+            WHEN Furthest_Stage = 'Technical' THEN 439
+            WHEN Furthest_Stage = 'Manager Round' THEN 257
+            WHEN Furthest_Stage = 'Offer' THEN 133
+        END,
+        2
+    ) AS Rejection_Rate
+
+FROM Applications
+WHERE Final_Status NOT IN ('Joined')
+GROUP BY Furthest_Stage
+ORDER BY
+    CASE Furthest_Stage
+        WHEN 'Applied' THEN 1
+        WHEN 'Screened' THEN 2
+        WHEN 'Technical' THEN 3
+        WHEN 'Manager Round' THEN 4
+        WHEN 'Offer' THEN 5
+    END;
+	
+
+-- Offer acceptance and joining analysis
+SELECT
+    COUNT(*) AS Total_Offers,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined'
+            THEN 1 ELSE 0
+        END
+    ) AS Joined,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Offer Declined'
+            THEN 1 ELSE 0
+        END
+    ) AS Offers_Declined,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Offer Accepted - No Show'
+            THEN 1 ELSE 0
+        END
+    ) AS No_Shows,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined'
+                THEN 1 ELSE 0
+            END
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS Joining_Rate
+
+FROM Applications
+WHERE Offer_Date IS NOT NULL;
+
+
+-- Analyse offer declines by department
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Offers,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined'
+            THEN 1 ELSE 0
+        END
+    ) AS Joined,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Offer Declined'
+            THEN 1 ELSE 0
+        END
+    ) AS Offers_Declined,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Offer Accepted - No Show'
+            THEN 1 ELSE 0
+        END
+    ) AS No_Shows,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined'
+                THEN 1 ELSE 0
+            END
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS Offer_Joining_Rate
+
+FROM Applications
+
+WHERE Offer_Date IS NOT NULL
+
+GROUP BY Department
+
+ORDER BY Offer_Joining_Rate DESC;
+
+
+-- Analyse reasons for offer decline and rejection
+SELECT
+    Rejection_Decline_Reason,
+    COUNT(*) AS Total_Candidates,
+    ROUND(
+        100.0 * COUNT(*) /
+        (SELECT COUNT(*)
+         FROM Applications
+         WHERE Rejection_Decline_Reason IS NOT NULL
+           AND TRIM(Rejection_Decline_Reason) &lt;&gt; ''),
+        2
+    ) AS Percentage
+FROM Applications
+WHERE Rejection_Decline_Reason IS NOT NULL
+  AND TRIM(Rejection_Decline_Reason) &lt;&gt; ''
+GROUP BY Rejection_Decline_Reason
+ORDER BY Total_Candidates DESC;
+
+
+-- Analyse reasons by final recruitment status
+SELECT
+    Final_Status,
+    Rejection_Decline_Reason,
+    COUNT(*) AS Total_Candidates
+FROM Applications
+WHERE Rejection_Decline_Reason IS NOT NULL
+  AND TRIM(Rejection_Decline_Reason) &lt;&gt; ''
+GROUP BY
+    Final_Status,
+    Rejection_Decline_Reason
+ORDER BY
+    Final_Status,
+    Total_Candidates DESC;
+
+	
+	
+-- Analyse recruitment performance by hiring source and department
+SELECT
+    Department,
+    Source,
+
+    COUNT(*) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined'
+            THEN 1 ELSE 0
+        END
+    ) AS Candidates_Joined,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined'
+                THEN 1 ELSE 0
+            END
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS Joining_Conversion_Rate
+
+FROM Applications
+
+GROUP BY
+    Department,
+    Source
+
+ORDER BY
+    Department,
+    Joining_Conversion_Rate DESC;
+
+
+-- Overall recruitment source ranking
+SELECT
+    Source,
+
+    COUNT(*) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined'
+            THEN 1 ELSE 0
+        END
+    ) AS Candidates_Joined,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Rejected at Screening'
+            THEN 1 ELSE 0
+        END
+    ) AS Screening_Rejections,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Offer Declined'
+            THEN 1 ELSE 0
+        END
+    ) AS Offers_Declined,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined'
+                THEN 1 ELSE 0
+            END
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS Joining_Conversion_Rate
+
+FROM Applications
+
+GROUP BY Source
+
+ORDER BY Joining_Conversion_Rate DESC;	</sql><sql name="SQL 6*">-- Recruitment turnaround time by department
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        AVG(CAST(Time_to_Hire_Days AS REAL)), 2
+    ) AS Average_Time_to_Hire,
+
+    MIN(CAST(Time_to_Hire_Days AS REAL))
+        AS Minimum_Time_to_Hire,
+
+    MAX(CAST(Time_to_Hire_Days AS REAL))
+        AS Maximum_Time_to_Hire,
+
+    ROUND(
+        AVG(CAST(Time_to_Offer_Days AS REAL)), 2
+    ) AS Average_Time_to_Offer
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+
+GROUP BY Department
+
+ORDER BY Average_Time_to_Hire DESC;
+
+
+-- Recruitment cost analysis by department
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Average_Cost_Per_Hire,
+
+    ROUND(
+        MIN(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Minimum_Cost_Per_Hire,
+
+    ROUND(
+        MAX(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Maximum_Cost_Per_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+
+GROUP BY Department
+
+ORDER BY Average_Cost_Per_Hire DESC;
+
+
+-- Overall recruitment cost KPI
+SELECT
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Average_Cost_Per_Hire,
+
+    ROUND(
+        MIN(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Minimum_Cost_Per_Hire,
+
+    ROUND(
+        MAX(CAST(Cost_per_Hire_INR AS REAL)), 2
+    ) AS Maximum_Cost_Per_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined';
+
+-- Recruitment performance by seniority
+SELECT
+    r.Seniority,
+
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN a.Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) / COUNT(a.Application_ID),
+        2
+    ) AS Joining_Rate
+
+FROM Applications a
+
+LEFT JOIN Requisitions r
+    ON a.Req_ID = r.Req_ID
+
+GROUP BY r.Seniority
+
+ORDER BY Total_Applications DESC;
+
+
+-- Location-wise recruitment analysis
+SELECT
+    Location,
+
+    COUNT(*) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) / COUNT(*),
+        2
+    ) AS Joining_Rate
+
+FROM Applications
+
+GROUP BY Location
+
+ORDER BY Total_Applications DESC;
+
+
+-- Hiring performance by recruiter team
+SELECT
+    r.Team,
+
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN a.Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) / COUNT(a.Application_ID),
+        2
+    ) AS Joining_Rate
+
+FROM Applications a
+
+LEFT JOIN Recruiters r
+    ON a.Recruiter_ID = r.Recruiter_ID
+
+GROUP BY r.Team
+
+ORDER BY Joining_Rate DESC;	</sql><sql name="SQL 7*">-- Monthly recruitment trend analysis
+SELECT
+    strftime('%Y-%m', Application_Date) AS Application_Month,
+
+    COUNT(*) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN Final_Status = 'Joined' THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) / COUNT(*),
+        2
+    ) AS Joining_Rate
+
+FROM Applications
+
+GROUP BY strftime('%Y-%m', Application_Date)
+
+ORDER BY Application_Month;
+
+
+-- Month-over-month application growth
+WITH Monthly_Applications AS (
+    SELECT
+        strftime('%Y-%m', Application_Date) AS Application_Month,
+        COUNT(*) AS Total_Applications
+
+    FROM Applications
+
+    GROUP BY strftime('%Y-%m', Application_Date)
+),
+
+Monthly_Trend AS (
+    SELECT
+        Application_Month,
+        Total_Applications,
+
+        LAG(Total_Applications) OVER (
+            ORDER BY Application_Month
+        ) AS Previous_Month_Applications
+
+    FROM Monthly_Applications
+)
+
+SELECT
+    Application_Month,
+    Total_Applications,
+    Previous_Month_Applications,
+
+    ROUND(
+        100.0 * (
+            Total_Applications - Previous_Month_Applications
+        ) / NULLIF(Previous_Month_Applications, 0),
+        2
+    ) AS MoM_Growth_Percentage
+
+FROM Monthly_Trend
+
+ORDER BY Application_Month;
+
+
+-- Cumulative recruitment applications
+WITH Monthly_Applications AS (
+    SELECT
+        strftime('%Y-%m', Application_Date) AS Application_Month,
+        COUNT(*) AS Total_Applications
+
+    FROM Applications
+
+    GROUP BY strftime('%Y-%m', Application_Date)
+)
+
+SELECT
+    Application_Month,
+    Total_Applications,
+
+    SUM(Total_Applications) OVER (
+        ORDER BY Application_Month
+        ROWS BETWEEN UNBOUNDED PRECEDING
+        AND CURRENT ROW
+    ) AS Cumulative_Applications
+
+FROM Monthly_Applications
+
+ORDER BY Application_Month;
+
+
+-- Cumulative successful hires
+WITH Monthly_Hires AS (
+    SELECT
+        strftime('%Y-%m', Application_Date) AS Hiring_Month,
+
+        SUM(
+            CASE
+                WHEN Final_Status = 'Joined' THEN 1
+                ELSE 0
+            END
+        ) AS Monthly_Hires
+
+    FROM Applications
+
+    GROUP BY strftime('%Y-%m', Application_Date)
+)
+
+SELECT
+    Hiring_Month,
+    Monthly_Hires,
+
+    SUM(Monthly_Hires) OVER (
+        ORDER BY Hiring_Month
+        ROWS BETWEEN UNBOUNDED PRECEDING
+        AND CURRENT ROW
+    ) AS Cumulative_Hires
+
+FROM Monthly_Hires
+
+ORDER BY Hiring_Month;
+
+
+-- Average time-to-hire by seniority
+SELECT
+    r.Seniority,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        AVG(CAST(a.Time_to_Hire_Days AS REAL)), 2
+    ) AS Average_Time_To_Hire,
+
+    MIN(CAST(a.Time_to_Hire_Days AS REAL))
+        AS Minimum_Time_To_Hire,
+
+    MAX(CAST(a.Time_to_Hire_Days AS REAL))
+        AS Maximum_Time_To_Hire
+
+FROM Applications a
+
+LEFT JOIN Requisitions r
+    ON a.Req_ID = r.Req_ID
+
+WHERE a.Final_Status = 'Joined'
+
+GROUP BY r.Seniority
+
+ORDER BY Average_Time_To_Hire DESC;
+
+
+-- Offer salary versus requisition budget
+SELECT
+    r.Department,
+    r.Seniority,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        AVG(CAST(a.Offer_CTC_LPA AS REAL)), 2
+    ) AS Average_Offered_CTC,
+
+    ROUND(
+        AVG(r.Budget_Min_LPA), 2
+    ) AS Average_Budget_Min,
+
+    ROUND(
+        AVG(r.Budget_Max_LPA), 2
+    ) AS Average_Budget_Max,
+
+    ROUND(
+        AVG(
+            CAST(a.Offer_CTC_LPA AS REAL)
+            - r.Budget_Max_LPA
+        ), 2
+    ) AS Average_Variance_From_Max_Budget
+
+FROM Applications a
+
+LEFT JOIN Requisitions r
+    ON a.Req_ID = r.Req_ID
+
+WHERE a.Final_Status = 'Joined'
+
+GROUP BY
+    r.Department,
+    r.Seniority
+
+ORDER BY Average_Variance_From_Max_Budget DESC;
+
+
+-- Individual requisition budget compliance
+SELECT
+    a.Application_ID,
+    a.Req_ID,
+    r.Department,
+    r.Seniority,
+
+    CAST(a.Offer_CTC_LPA AS REAL) AS Offered_CTC,
+
+    r.Budget_Max_LPA AS Maximum_Budget,
+
+    ROUND(
+        CAST(a.Offer_CTC_LPA AS REAL)
+        - r.Budget_Max_LPA,
+        2
+    ) AS Budget_Variance,
+
+    CASE
+        WHEN CAST(a.Offer_CTC_LPA AS REAL)
+             &gt; r.Budget_Max_LPA
+        THEN 'Above Budget'
+
+        WHEN CAST(a.Offer_CTC_LPA AS REAL)
+             = r.Budget_Max_LPA
+        THEN 'At Budget'
+
+        ELSE 'Within Budget'
+    END AS Budget_Status
+
+FROM Applications a
+
+JOIN Requisitions r
+    ON a.Req_ID = r.Req_ID
+
+WHERE a.Final_Status = 'Joined'
+
+ORDER BY Budget_Variance DESC;
+
+
+-- Budget compliance summary by department
+SELECT
+    r.Department,
+
+    COUNT(*) AS Total_Hires,
+
+    SUM(
+        CASE
+            WHEN CAST(a.Offer_CTC_LPA AS REAL) &gt; r.Budget_Max_LPA
+            THEN 1 ELSE 0
+        END
+    ) AS Above_Budget,
+
+    SUM(
+        CASE
+            WHEN CAST(a.Offer_CTC_LPA AS REAL) &lt;= r.Budget_Max_LPA
+            THEN 1 ELSE 0
+        END
+    ) AS Within_Budget,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN CAST(a.Offer_CTC_LPA AS REAL) &gt; r.Budget_Max_LPA
+                THEN 1 ELSE 0
+            END
+        ) / COUNT(*),
+        2
+    ) AS Budget_Overrun_Percentage
+
+FROM Applications a
+
+JOIN Requisitions r
+    ON a.Req_ID = r.Req_ID
+
+WHERE a.Final_Status = 'Joined'
+
+GROUP BY r.Department
+
+ORDER BY Budget_Overrun_Percentage DESC;
+
+
+-- Recruitment funnel conversion analysis
+SELECT
+    Furthest_Stage,
+
+    COUNT(*) AS Total_Candidates,
+
+    ROUND(
+        100.0 * COUNT(*) /
+        (SELECT COUNT(*) FROM Applications),
+        2
+    ) AS Percentage_Of_Applications
+
+FROM Applications
+
+GROUP BY Furthest_Stage
+
+ORDER BY
+    CASE Furthest_Stage
+        WHEN 'Applied' THEN 1
+        WHEN 'Screened' THEN 2
+        WHEN 'Technical' THEN 3
+        WHEN 'Manager Round' THEN 4
+        WHEN 'Offer' THEN 5
+        WHEN 'Joined' THEN 6
+        ELSE 7
+    END;
+	
+	
+-- Recruitment stage rejection analysis
+SELECT
+    Furthest_Stage,
+
+    COUNT(*) AS Total_Candidates,
+
+    SUM(
+        CASE
+            WHEN Final_Status LIKE 'Rejected%'
+            THEN 1
+            ELSE 0
+        END
+    ) AS Rejected_Candidates,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN Final_Status LIKE 'Rejected%'
+                THEN 1
+                ELSE 0
+            END
+        ) / COUNT(*),
+        2
+    ) AS Rejection_Percentage
+
+FROM Applications
+
+GROUP BY Furthest_Stage
+
+ORDER BY Rejection_Percentage DESC;
+
+
+-- Final recruitment stage outcome mapping
+SELECT
+    CASE
+        WHEN Final_Status = 'Rejected at Screening'
+            THEN 'Screening'
+
+        WHEN Final_Status = 'Rejected at Technical'
+            THEN 'Technical'
+
+        WHEN Final_Status = 'Rejected at Manager Round'
+            THEN 'Manager Round'
+
+        WHEN Final_Status = 'Rejected at HR Round'
+            THEN 'HR Round'
+
+        WHEN Final_Status = 'Offer Declined'
+            THEN 'Offer Declined'
+
+        WHEN Final_Status = 'Offer Accepted - No Show'
+            THEN 'Offer No Show'
+
+        WHEN Final_Status = 'Joined'
+            THEN 'Successfully Joined'
+
+        ELSE 'Other'
+    END AS Recruitment_Outcome,
+
+    COUNT(*) AS Total_Candidates,
+
+    ROUND(
+        100.0 * COUNT(*) /
+        (SELECT COUNT(*) FROM Applications),
+        2
+    ) AS Percentage
+
+FROM Applications
+
+GROUP BY Recruitment_Outcome
+
+ORDER BY Total_Candidates DESC;
+
+
+-- Calculate stage conversion rates
+SELECT
+    1506 AS Applied,
+
+    697 AS Screened,
+
+    ROUND(100.0 * 697 / 1506, 2)
+        AS Screening_Pass_Rate,
+
+    439 AS Technical,
+
+    ROUND(100.0 * 439 / 697, 2)
+        AS Technical_Pass_Rate,
+
+    257 AS Manager_Round,
+
+    ROUND(100.0 * 257 / 439, 2)
+        AS Manager_Pass_Rate,
+
+    133 AS Offers,
+
+    ROUND(100.0 * 133 / 257, 2)
+        AS Offer_Rate,
+
+    81 AS Joined,
+
+    ROUND(100.0 * 81 / 133, 2)
+        AS Offer_to_Joining_Rate;
+		
+		
+-- Recruitment turnaround time by department
+SELECT
+    Department,
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        AVG(CAST(Time_to_Hire_Days AS REAL)),
+        2
+    ) AS Average_Time_to_Hire,
+
+    MIN(CAST(Time_to_Hire_Days AS INTEGER))
+        AS Minimum_Time_to_Hire,
+
+    MAX(CAST(Time_to_Hire_Days AS INTEGER))
+        AS Maximum_Time_to_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+  AND Time_to_Hire_Days IS NOT NULL
+
+GROUP BY Department
+
+ORDER BY Average_Time_to_Hire DESC;
+
+
+-- Recruitment cost efficiency by department
+SELECT
+    Department,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)),
+        2
+    ) AS Total_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)),
+        2
+    ) AS Average_Cost_Per_Hire,
+
+    MIN(CAST(Cost_per_Hire_INR AS REAL))
+        AS Minimum_Cost,
+
+    MAX(CAST(Cost_per_Hire_INR AS REAL))
+        AS Maximum_Cost
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+
+GROUP BY Department
+
+ORDER BY Average_Cost_Per_Hire DESC;
+
+
+-- Monthly recruitment cost trend
+SELECT
+    strftime('%Y-%m', Joining_Date) AS Hiring_Month,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        SUM(CAST(Cost_per_Hire_INR AS REAL)),
+        2
+    ) AS Monthly_Recruitment_Cost,
+
+    ROUND(
+        AVG(CAST(Cost_per_Hire_INR AS REAL)),
+        2
+    ) AS Average_Cost_Per_Hire
+
+FROM Applications
+
+WHERE Final_Status = 'Joined'
+  AND Joining_Date IS NOT NULL
+
+GROUP BY strftime('%Y-%m', Joining_Date)
+
+ORDER BY Hiring_Month;</sql><sql name="SQL 8*">-- Monthly recruitment cost trend with cumulative expenditure
+WITH Monthly_Cost AS
+(
+    SELECT
+        strftime('%Y-%m', Joining_Date) AS Hiring_Month,
+
+        COUNT(*) AS Total_Hires,
+
+        SUM(CAST(Cost_per_Hire_INR AS REAL))
+            AS Monthly_Cost
+
+    FROM Applications
+
+    WHERE Final_Status = 'Joined'
+      AND Joining_Date IS NOT NULL
+
+    GROUP BY strftime('%Y-%m', Joining_Date)
+)
+
+SELECT
+    Hiring_Month,
+    Total_Hires,
+
+    ROUND(Monthly_Cost, 2)
+        AS Monthly_Cost,
+
+    ROUND(
+        SUM(Monthly_Cost) OVER (
+            ORDER BY Hiring_Month
+        ),
+        2
+    ) AS Cumulative_Recruitment_Cost
+
+FROM Monthly_Cost
+
+ORDER BY Hiring_Month;
+
+
+-- Recruiter-wise hiring efficiency
+SELECT
+    r.Recruiter_Name,
+    r.Team,
+
+    COUNT(*) AS Total_Hires,
+
+    ROUND(
+        AVG(CAST(a.Time_to_Hire_Days AS REAL)),
+        2
+    ) AS Average_Time_to_Hire,
+
+    ROUND(
+        AVG(CAST(a.Cost_per_Hire_INR AS REAL)),
+        2
+    ) AS Average_Cost_Per_Hire
+
+FROM Applications a
+
+LEFT JOIN Recruiters r
+    ON a.Recruiter_ID = r.Recruiter_ID
+
+WHERE a.Final_Status = 'Joined'
+
+GROUP BY
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team
+
+ORDER BY Total_Hires DESC;
+
+
+-- Calculate recruiter hiring conversion rate
+SELECT
+    r.Recruiter_Name,
+    r.Team,
+
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined'
+            THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN a.Final_Status = 'Joined'
+                THEN 1
+                ELSE 0
+            END
+        ) / COUNT(a.Application_ID),
+        2
+    ) AS Hiring_Conversion_Rate
+
+FROM Recruiters r
+
+LEFT JOIN Applications a
+    ON r.Recruiter_ID = a.Recruiter_ID
+
+GROUP BY
+    r.Recruiter_ID,
+    r.Recruiter_Name,
+    r.Team
+
+ORDER BY Hiring_Conversion_Rate DESC;
+
+-- Recruiter team performance comparison
+SELECT
+    r.Team,
+
+    COUNT(a.Application_ID) AS Total_Applications,
+
+    SUM(
+        CASE
+            WHEN a.Final_Status = 'Joined'
+            THEN 1
+            ELSE 0
+        END
+    ) AS Total_Hires,
+
+    ROUND(
+        100.0 * SUM(
+            CASE
+                WHEN a.Final_Status = 'Joined'
+                THEN 1
+                ELSE 0
+            END
+        ) / COUNT(a.Application_ID),
+        2
+    ) AS Hiring_Conversion_Rate,
+
+    ROUND(
+        AVG(
+            CASE
+                WHEN a.Final_Status = 'Joined'
+                THEN CAST(a.Time_to_Hire_Days AS REAL)
+            END
+        ),
+        2
+    ) AS Average_Time_to_Hire,
+
+    ROUND(
+        AVG(
+            CASE
+                WHEN a.Final_Status = 'Joined'
+                THEN CAST(a.Cost_per_Hire_INR AS REAL)
+            END
+        ),
+        2
+    ) AS Average_Cost_Per_Hire
+
+FROM Recruiters r
+
+LEFT JOIN Applications a
+    ON r.Recruiter_ID = a.Recruiter_ID
+
+GROUP BY r.Team
+
+ORDER BY Hiring_Conversion_Rate DESC;</sql><sql name="SQL 9*">-- FINAL DATA VALIDATION
+SELECT
+    (SELECT COUNT(*) FROM Applications)
+        AS Total_Applications,
+
+    (SELECT COUNT(*) FROM Requisitions)
+        AS Total_Requisitions,
+
+    (SELECT COUNT(*) FROM Recruiters)
+        AS Total_Recruiters,
+
+    (SELECT COUNT(*) FROM Employees)
+        AS Total_Employees,
+
+    (SELECT COUNT(*)
+     FROM Applications
+     WHERE Final_Status = 'Joined')
+        AS Total_Hires,
+
+    (SELECT COUNT(*)
+     FROM Applications
+     WHERE Recruiter_ID NOT IN
+         (SELECT Recruiter_ID FROM Recruiters))
+        AS Invalid_Recruiter_References;</sql><current_tab id="0"/></tab_sql></sqlb_project>
